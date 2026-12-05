@@ -1,0 +1,95 @@
+<header class="page-head">
+  <div>
+    <h1>Trámites</h1>
+    <p class="muted">{{ session.isGestor() ? 'Gestiona todos los trámites del barrio.' : 'Ingresa y sigue tus solicitudes.' }}</p>
+  </div>
+</header>
+
+<section class="card" style="margin-bottom:1rem">
+  <h2>Ingresar un trámite</h2>
+  <form [formGroup]="form" (ngSubmit)="crear()" novalidate>
+    <div class="form-grid">
+      <div class="field">
+        <label for="tipo">Tipo de trámite *</label>
+        <select id="tipo" formControlName="tipoTramiteId">
+          <option [ngValue]="0">Selecciona…</option>
+          @for (t of tipos(); track t.id) {
+            <option [ngValue]="t.id">{{ t.nombre }} · cupo hoy {{ t.cupoDisponible }}/{{ t.cupoDiario }}</option>
+          }
+        </select>
+        @if (form.controls.tipoTramiteId.touched && form.controls.tipoTramiteId.invalid) { <span class="err">Elige un tipo de trámite.</span> }
+      </div>
+      <div class="field">
+        <label for="dir">Dirección</label>
+        <input id="dir" formControlName="direccion" placeholder="Calle y número" />
+      </div>
+      <div class="field">
+        <label for="mail">Correo para notificaciones</label>
+        <input id="mail" type="email" formControlName="emailNotificacion" placeholder="tu@correo.cl" />
+        @if (form.controls.emailNotificacion.invalid) { <span class="err">Correo no válido.</span> }
+      </div>
+      <div class="field">
+        <label for="tel">Teléfono (SMS)</label>
+        <input id="tel" formControlName="telefonoNotificacion" placeholder="+56 9 ..." />
+      </div>
+      <div class="field wide">
+        <label for="desc">Descripción *</label>
+        <textarea id="desc" rows="3" formControlName="descripcion" placeholder="Cuéntanos qué necesitas"></textarea>
+        @if (form.controls.descripcion.touched && form.controls.descripcion.invalid) { <span class="err">La descripción es obligatoria.</span> }
+      </div>
+    </div>
+    <div class="row" style="margin-top:.9rem">
+      <button class="btn primary" type="submit" [disabled]="enviando()">{{ enviando() ? 'Enviando…' : 'Ingresar trámite' }}</button>
+    </div>
+  </form>
+</section>
+
+<section class="card">
+  <div class="row"><h2>{{ session.isGestor() ? 'Todos los trámites' : 'Mis trámites' }}</h2><span class="spacer"></span>
+    <button class="btn sm" type="button" (click)="cargar()">Actualizar</button></div>
+
+  <div class="toolbar">
+    <input #q type="search" placeholder="Buscar por N°, descripción o correo" (input)="busqueda.set(q.value)" />
+    <select #f (change)="filtroEstado.set(f.value)" aria-label="Filtrar por estado">
+      <option value="">Todos los estados</option>
+      @for (e of estados; track e) { <option [value]="e">{{ etiqueta(e) }}</option> }
+    </select>
+    <span class="muted sm">{{ visibles().length }} de {{ tramites().length }}</span>
+  </div>
+
+  @if (cargando()) {
+    <p class="muted">Cargando…</p>
+  } @else if (visibles().length === 0) {
+    <p class="empty">No hay trámites para mostrar.</p>
+  } @else {
+    <div class="table-wrap">
+      <table class="table">
+        <thead>
+          <tr><th>N°</th><th>Tipo</th><th>Descripción</th>@if (session.isGestor()) { <th>Vecino</th> }<th>Estado</th><th>Ingresado</th>@if (session.isGestor()) { <th>Acciones</th> }</tr>
+        </thead>
+        <tbody>
+          @for (t of visibles(); track t.id) {
+            <tr>
+              <td><strong>#{{ t.id }}</strong></td>
+              <td>{{ nombreTipo().get(t.tipoTramiteId) ?? ('Tipo ' + t.tipoTramiteId) }}</td>
+              <td>{{ t.descripcion }}</td>
+              @if (session.isGestor()) { <td class="sm">{{ t.vecinoEmail ?? 'sin correo' }}</td> }
+              <td><app-estado [valor]="t.estado" /></td>
+              <td class="sm">{{ t.fechaCreacion | date: 'dd/MM/yyyy HH:mm' }}</td>
+              @if (session.isGestor()) {
+                <td class="actions">
+                  @for (n of siguientes(t); track n) {
+                    <button class="btn sm" [class.danger]="n === 'RECHAZADO'" type="button"
+                            [disabled]="ocupadoId() === t.id" (click)="cambiar(t, n)">{{ accion[n] }}</button>
+                  } @empty {
+                    <span class="muted sm">Finalizado</span>
+                  }
+                </td>
+              }
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>

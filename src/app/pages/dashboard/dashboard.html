@@ -1,0 +1,101 @@
+<header class="page-head">
+  <div>
+    <h1>Hola, {{ session.me()?.name }}</h1>
+    <p class="muted">{{ session.rolPrincipal() }} · resumen de tu actividad</p>
+  </div>
+  <a class="btn primary" routerLink="/requests">{{ session.isGestor() ? 'Gestionar trámites' : 'Nuevo trámite' }}</a>
+</header>
+
+@if (session.roles().length === 0) {
+  <div class="alert warn">
+    <strong>Tu usuario no tiene un rol asignado.</strong> En Microsoft Entra asigna un rol
+    (ADMIN, FUNCIONARIO o VECINO): Enterprise applications → barriodigital → Users and groups. Luego vuelve a iniciar sesión.
+  </div>
+}
+
+@if (session.isGestor()) {
+  <section class="grid kpis">
+    <article class="card kpi"><span class="kpi-label">Eventos procesados (Kafka)</span><strong>{{ kpis()?.totalEventos ?? '—' }}</strong></article>
+    <article class="card kpi"><span class="kpi-label">Trámites ingresados</span><strong>{{ kpis()?.tramitesIngresados ?? '—' }}</strong></article>
+    <article class="card kpi"><span class="kpi-label">Pendientes de admisión</span><strong>{{ pendientes().length }}</strong></article>
+    <article class="card kpi"><span class="kpi-label">Último evento recibido</span>
+      <strong class="small">{{ kpis()?.ultimoEvento ? (kpis()?.ultimoEvento | date: 'dd/MM HH:mm:ss') : '—' }}</strong></article>
+  </section>
+
+  <section class="grid two">
+    <article class="card">
+      <div class="row"><h2>Eventos por estado</h2><span class="spacer"></span>
+        <span class="live" [class.off]="kafkaCaido()">{{ kafkaCaido() ? 'Reportería no disponible' : 'En vivo' }}</span></div>
+      <div class="bars">
+        @for (b of barras(); track b.estado) {
+          <div class="bar-row"><app-estado [valor]="b.estado" /><div class="bar"><span [style.width.%]="b.pct"></span></div><strong>{{ b.n }}</strong></div>
+        }
+      </div>
+    </article>
+
+    <article class="card">
+      <div class="row"><h2>Cola de admisión</h2><span class="spacer"></span><a routerLink="/requests">Ver todos</a></div>
+      @if (cargando()) {
+        <p class="muted">Cargando…</p>
+      } @else if (pendientes().length === 0) {
+        <p class="empty">No hay trámites esperando admisión.</p>
+      } @else {
+        <ul class="list">
+          @for (t of pendientes().slice(0, 5); track t.id) {
+            <li><strong>#{{ t.id }}</strong><span>{{ t.descripcion }}</span><span class="spacer"></span><span class="muted sm">{{ t.fechaCreacion | date: 'dd/MM HH:mm' }}</span></li>
+          }
+        </ul>
+      }
+    </article>
+  </section>
+
+  <section class="card">
+    <div class="row"><h2>Flujo de eventos · tópico <code>tramites-eventos</code></h2></div>
+    @if (eventos().length === 0) {
+      <p class="empty">Aún no hay eventos. Crea o avanza un trámite y aparecerá aquí en segundos.</p>
+    } @else {
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr><th>Evento</th><th>Trámite</th><th>Transición</th><th>Partición</th><th>Offset</th><th>Hora</th></tr></thead>
+          <tbody>
+            @for (e of eventos(); track e.eventId) {
+              <tr>
+                <td>{{ e.eventType }}</td><td>#{{ e.tramiteId }}</td>
+                <td>{{ e.estadoAnterior ?? '—' }} → <app-estado [valor]="e.estado" /></td>
+                <td>{{ e.kafkaPartition }}</td><td>{{ e.kafkaOffset | number }}</td>
+                <td>{{ e.occurredAt | date: 'HH:mm:ss' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+} @else {
+  <section class="grid kpis">
+    <article class="card kpi"><span class="kpi-label">Mis trámites</span><strong>{{ tramites().length }}</strong></article>
+    <article class="card kpi"><span class="kpi-label">En proceso</span><strong>{{ enProceso() }}</strong></article>
+    <article class="card kpi"><span class="kpi-label">Resueltos</span><strong>{{ conteo()['RESUELTO'] }}</strong></article>
+    <article class="card kpi"><span class="kpi-label">Rechazados</span><strong>{{ conteo()['RECHAZADO'] }}</strong></article>
+  </section>
+
+  <section class="card">
+    <h2>Mis últimos trámites</h2>
+    @if (cargando()) {
+      <p class="muted">Cargando…</p>
+    } @else if (ultimos().length === 0) {
+      <p class="empty">Todavía no has ingresado trámites. <a routerLink="/requests">Ingresa el primero</a>.</p>
+    } @else {
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr><th>N°</th><th>Descripción</th><th>Estado</th><th>Ingresado</th></tr></thead>
+          <tbody>
+            @for (t of ultimos(); track t.id) {
+              <tr><td>#{{ t.id }}</td><td>{{ t.descripcion }}</td><td><app-estado [valor]="t.estado" /></td><td>{{ t.fechaCreacion | date: 'dd/MM/yyyy HH:mm' }}</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+}

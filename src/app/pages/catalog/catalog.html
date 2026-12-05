@@ -1,0 +1,72 @@
+<header class="page-head">
+  <div>
+    <h1>Catálogo y cupos</h1>
+    <p class="muted">Tipos de trámite y cupos diarios. Al admitir un trámite se descuenta un cupo; el contador se repone cada medianoche (hora de Chile).</p>
+  </div>
+</header>
+
+@if (!session.isAdmin()) {
+  <div class="alert info">Tu rol permite consultar el catálogo. Solo el Administrador puede crear, editar o eliminar tipos de trámite.</div>
+}
+
+@if (session.isAdmin()) {
+  <section class="card" style="margin-bottom:1rem">
+    <h2>{{ editando() ? 'Editar tipo de trámite' : 'Nuevo tipo de trámite' }}</h2>
+    <form [formGroup]="form" (ngSubmit)="guardar()" novalidate>
+      <div class="form-grid">
+        <div class="field">
+          <label for="n">Nombre *</label>
+          <input id="n" formControlName="nombre" />
+          @if (form.controls.nombre.touched && form.controls.nombre.invalid) { <span class="err">El nombre es obligatorio.</span> }
+        </div>
+        <div class="field">
+          <label for="c">Cupo diario *</label>
+          <input id="c" type="number" min="1" formControlName="cupoDiario" />
+          @if (form.controls.cupoDiario.invalid) { <span class="err">Debe ser un número mayor a 0.</span> }
+        </div>
+        <div class="field wide">
+          <label for="d">Descripción</label>
+          <input id="d" formControlName="descripcion" />
+        </div>
+      </div>
+      <div class="row" style="margin-top:.9rem">
+        <button class="btn primary" type="submit" [disabled]="guardando()">{{ editando() ? 'Guardar cambios' : 'Crear tipo' }}</button>
+        @if (editando()) { <button class="btn" type="button" (click)="cancelar()">Cancelar</button> }
+      </div>
+    </form>
+  </section>
+}
+
+<section class="card">
+  <div class="row"><h2>Tipos de trámite</h2><span class="spacer"></span><button class="btn sm" type="button" (click)="cargar()">Actualizar</button></div>
+  @if (cargando()) {
+    <p class="muted">Cargando…</p>
+  } @else if (tipos().length === 0) {
+    <p class="empty">No hay tipos de trámite.</p>
+  } @else {
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th>Nombre</th><th>Descripción</th><th style="min-width:200px">Cupo disponible hoy</th>@if (session.isAdmin()) { <th>Acciones</th> }</tr></thead>
+        <tbody>
+          @for (t of tipos(); track t.id) {
+            <tr>
+              <td><strong>{{ t.nombre }}</strong></td>
+              <td class="sm">{{ t.descripcion }}</td>
+              <td>
+                <div class="row"><div class="bar cupo" style="flex:1" [class.low]="porcentaje(t) <= 30" [class.zero]="t.cupoDisponible === 0">
+                  <span [style.width.%]="porcentaje(t)"></span></div>
+                  <span class="sm"><strong>{{ t.cupoDisponible }}</strong> / {{ t.cupoDiario }}</span></div>
+              </td>
+              @if (session.isAdmin()) {
+                <td class="actions">
+                  <button class="btn sm" type="button" (click)="editar(t)">Editar</button>
+                  <button class="btn sm danger" type="button" (click)="eliminar(t)">Eliminar</button>
+                </td>
+              }
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>

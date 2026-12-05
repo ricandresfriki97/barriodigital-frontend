@@ -1,0 +1,65 @@
+<header class="page-head">
+  <div>
+    <h1>Auditoría y trazabilidad</h1>
+    <p class="muted">Bitácora construida a partir del tópico <code>tramites-auditoria</code> de Kafka (grupo <code>barriodigital-auditoria</code>).</p>
+  </div>
+  <button class="btn" type="button" (click)="cargar()">Actualizar</button>
+</header>
+
+<section class="card" style="margin-bottom:1rem">
+  <h2>Bitácora</h2>
+  <div class="toolbar">
+    <input #q type="search" placeholder="Filtrar por N° de trámite" (keyup.enter)="buscar(q.value)" />
+    <button class="btn sm" type="button" (click)="buscar(q.value)">Buscar</button>
+    <button class="btn sm" type="button" (click)="q.value = ''; buscar('')">Limpiar</button>
+  </div>
+  @if (cargando()) {
+    <p class="muted">Cargando…</p>
+  } @else if (registros().length === 0) {
+    <p class="empty">Sin registros de auditoría.</p>
+  } @else {
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th>Fecha</th><th>Actor</th><th>Rol</th><th>Acción</th><th>Trámite</th><th>Correlación</th><th>Kafka (partición · offset)</th></tr></thead>
+        <tbody>
+          @for (r of registros(); track r.eventId) {
+            <tr>
+              <td class="sm">{{ r.occurredAt | date: 'dd/MM/yyyy HH:mm:ss' }}</td>
+              <td>{{ r.actor }}</td>
+              <td class="sm">{{ r.actorRoles || '—' }}</td>
+              <td><span class="pill">{{ r.action }}</span></td>
+              <td>#{{ r.entityId }}</td>
+              <td><code>{{ corto(r.correlationId) }}</code></td>
+              <td class="sm">p{{ r.kafkaPartition }} · {{ r.kafkaOffset | number }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>
+
+<section class="card">
+  <h2>Mensajes descartados</h2>
+  <p class="muted sm">Mensajes inválidos o con fallo persistente que el consumidor no pudo procesar. No se pierden: quedan registrados con su error y su posición en Kafka.</p>
+  @if (fallidos().length === 0) {
+    <p class="empty">No hay mensajes descartados.</p>
+  } @else {
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th>Fecha</th><th>Tópico</th><th>Partición · offset</th><th>Error</th><th>Contenido</th></tr></thead>
+        <tbody>
+          @for (f of fallidos(); track f.id) {
+            <tr>
+              <td class="sm">{{ f.fecha | date: 'dd/MM/yyyy HH:mm:ss' }}</td>
+              <td>{{ f.topic }}</td>
+              <td class="sm">p{{ f.kafkaPartition }} · {{ f.kafkaOffset | number }}</td>
+              <td class="sm">{{ f.error }}</td>
+              <td><code>{{ (f.payload ?? '').slice(0, 60) }}</code></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>
